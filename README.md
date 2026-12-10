@@ -3,6 +3,9 @@
 First version of Wiremit's USD transfers service, built for the Graduate Trainee
 (Engineering) take-home practical.
 
+**Try it live:** https://wiremit-transfers.onrender.com/docs (free hosting, so
+the first request after a quiet spell can take up to a minute to wake it up).
+
 Customers send USD to recipients they have saved. Wiremit charges **3% of the
 amount, with a minimum fee of USD 2.00**. The customer pays **amount + fee**.
 Amounts must be between **USD 10.00 and USD 1,000.00**.
@@ -165,8 +168,9 @@ test of `/health` and `POST /transfers`.
 
 Beyond the brief, the API is also hosted publicly, for free.
 
-**Live API docs:** `https://<your-render-service>.onrender.com/docs`
-(opening the base URL redirects there). Every endpoint can be tried in the browser.
+**Live API docs:** https://wiremit-transfers.onrender.com/docs
+(opening https://wiremit-transfers.onrender.com redirects there). Every
+endpoint can be tried in the browser.
 
 ```
 GitHub push to main -> Render builds the Dockerfile -> web service (free plan)
