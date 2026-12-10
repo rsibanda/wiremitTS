@@ -7,7 +7,7 @@ Customers send USD to recipients they have saved. Wiremit charges **3% of the
 amount, with a minimum fee of USD 2.00**. The customer pays **amount + fee**.
 Amounts must be between **USD 10.00 and USD 1,000.00**.
 
-**Stack:** Python 3.13, FastAPI, PostgreSQL 16 (psycopg 3), pytest, Docker Compose, GitHub Actions.
+**Stack:** Python 3.13, FastAPI, PostgreSQL 16 (psycopg 3), pytest, Docker Compose, GitHub Actions, hosted on Render + Neon.
 
 ## Where I chose to focus, and why
 
@@ -38,13 +38,11 @@ db/
 tests/
   test_fees.py   unit tests for the fee function
   test_api.py    API tests (all five endpoints)
-deploy/cloudflare/
-  wrangler.jsonc Cloudflare Worker + container config
-  src/index.js   Worker that forwards requests to the container
 .github/workflows/
-  ci.yml                 tests, Docker smoke test, deploy to Cloudflare
+  ci.yml                 tests and Docker smoke test on every push
   reset-hosted-db.yml    reload schema + sample data into the hosted DB
 Dockerfile, docker-compose.yml, .env.example
+render.yaml      Render Blueprint for free hosting
 ```
 
 ## How to start the service
@@ -61,6 +59,7 @@ API on http://localhost:8000 once the database is healthy.
 
 - Health check: http://localhost:8000/health
 - Interactive API docs (try every endpoint in the browser): http://localhost:8000/docs
+  (http://localhost:8000 redirects there)
 
 To start again from a clean database (re-run schema and sample data):
 
@@ -162,42 +161,40 @@ CI (`.github/workflows/ci.yml`) runs on every push: the full test suite against
 a PostgreSQL service container, then a build of the Docker stack with a smoke
 test of `/health` and `POST /transfers`.
 
-## Hosting (GitHub + Cloudflare + Neon)
+## Hosting (GitHub + Render + Neon)
 
-Beyond the brief, the API is also hosted publicly:
+Beyond the brief, the API is also hosted publicly, for free.
+
+**Live API docs:** `https://<your-render-service>.onrender.com/docs`
+(opening the base URL redirects there). Every endpoint can be tried in the browser.
 
 ```
-GitHub push -> GitHub Actions (tests) -> wrangler deploy -> Cloudflare Worker -> container (our Dockerfile)
-                                                                                      |
-                                                                                      v
-                                                                          Neon (hosted PostgreSQL)
+GitHub push to main -> Render builds the Dockerfile -> web service (free plan)
+                                                          |
+                                                          v
+                                               Neon (hosted PostgreSQL)
 ```
 
-- **Cloudflare Containers** runs the same Docker image as `docker compose`.
-  A small Worker (`deploy/cloudflare/src/index.js`) forwards every request to it.
-  The container sleeps after 15 minutes without traffic, so the first request
-  after that takes a few seconds.
+- **Render** runs the same Docker image as `docker compose`, defined in
+  `render.yaml` (a Render Blueprint). It redeploys on every push to `main`
+  and uses `/health` as its health check.
 - **Neon** hosts PostgreSQL. The app reads its connection string from the
-  `DATABASE_URL` Cloudflare secret.
-- **GitHub Actions** deploys on every push to `main` after the tests pass
-  (`deploy` job in `ci.yml`). If the Cloudflare secrets are not set, the job
-  just skips, so the repo still works for anyone who clones it.
+  `DATABASE_URL` environment variable, set in Render (never in the repo).
+- Render's free plan sleeps after about 15 minutes without traffic, so the
+  first request after that can take up to a minute.
 
 ### One-time setup
 
 1. **Neon:** create a free project at https://neon.tech and copy its connection
    string (it ends in `?sslmode=require`).
-2. **Cloudflare:** Containers need the Workers Paid plan. Create an API token
-   (My Profile > API Tokens > "Edit Cloudflare Workers" template) and note your
-   Account ID (Workers & Pages overview page). Opening Workers & Pages once
-   also sets up your free `workers.dev` subdomain.
-3. **GitHub:** in the repo, Settings > Secrets and variables > Actions, add
-   `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `DATABASE_URL`.
-4. Actions tab > **Reset hosted database** > Run workflow, type `RESET`.
-   This loads `schema.sql` and `seed.sql` into Neon (run it again before a demo
-   for fresh sample data).
-5. Push to `main`. The deploy job prints the URL, like
-   `https://wiremit-transfers.<your-subdomain>.workers.dev`.
+2. **GitHub:** in the repo, Settings > Secrets and variables > Actions, add
+   `DATABASE_URL` with the Neon string. Then Actions tab >
+   **Reset hosted database** > Run workflow, type `RESET`. This loads
+   `schema.sql` and `seed.sql` into Neon (run it again before a demo for fresh
+   sample data).
+3. **Render:** sign in at https://render.com with GitHub, choose
+   New > Blueprint, pick this repo, and paste the Neon string when asked for
+   `DATABASE_URL`. Render builds and deploys, then shows the service URL.
 
 ## Task 2: what was wrong with the fee function
 
@@ -251,10 +248,9 @@ cases around the minimum and half-cent rounding.
   PAID / FAILED (with a status history table for auditing).
 - Database migrations (e.g. Alembic) instead of a single `schema.sql`.
 - A connection pool, structured logging and request ids.
-- Move the Cloudflare container to the newer "Durable Object" scheduling
-  policy (Wrangler warns that the default policy used here is deprecated).
+- A paid hosting plan (or a keep-alive) so the hosted API doesn't sleep.
 
 ## Not finished
 
 Everything in Tasks 1 to 4 is done. I did not build a web or mobile front end;
-the `/docs` page is used to try the API in a browser.
+the `/docs` page (locally or on the hosted URL) is used to try the API in a browser.

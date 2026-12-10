@@ -1,0 +1,16 @@
+# Render Blueprint: hosts the API for free from this GitHub repo.
+# Render builds the same Dockerfile used by docker compose and redeploys
+# automatically on every push to main. The database is hosted on Neon.
+services:
+  - type: web
+    name: wiremit-transfers
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      # The Neon connection string. sync: false means Render asks for the
+      # value when the Blueprint is created; it is never stored in the repo.
+      - key: DATABASE_URL
+        sync: false

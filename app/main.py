@@ -3,7 +3,7 @@
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.db import connection_info, get_connection
 from app.fees import calculate_fee
@@ -26,6 +26,12 @@ def validation_error_handler(request: Request, exc: RequestValidationError):
         errors.append({"field": field, "message": message})
     detail = "; ".join(f"{e['field']}: {e['message']}" for e in errors)
     return JSONResponse(status_code=400, content={"detail": detail, "errors": errors})
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    """Opening the base URL in a browser shows the interactive API docs."""
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/health")
