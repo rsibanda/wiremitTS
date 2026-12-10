@@ -161,3 +161,12 @@ def test_list_customer_transfers_invalid_status(client):
 
 def test_list_transfers_for_unknown_customer(client):
     assert client.get("/customers/9999/transfers").status_code == 404
+
+
+# ---------- Docs ----------
+
+def test_root_redirects_to_interactive_docs(client):
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"
+    assert client.get("/docs").status_code == 200
