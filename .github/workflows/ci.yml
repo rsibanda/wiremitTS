@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: wiremit
+          # Throwaway password for the CI-only database, not a real secret.
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: wiremit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U wiremit"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: wiremit
+      DB_USER: wiremit
+      DB_PASSWORD: ci-only-password
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: pytest -v
+
+  docker:
+    # Check the image still builds and the compose stack starts and is healthy.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Start the stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+
+      - name: Smoke test
+        run: |
+          curl --fail --silent --retry 10 --retry-delay 2 --retry-all-errors http://localhost:8000/health
+          curl --fail --silent -X POST http://localhost:8000/transfers \
+            -H "content-type: application/json" \
+            -d '{"customerId": 1, "recipientId": 1, "amount": 100}'
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
