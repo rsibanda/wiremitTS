@@ -11,7 +11,16 @@ from psycopg.rows import dict_row
 
 
 def connection_info() -> str:
-    """Build a libpq connection string from environment variables."""
+    """Build a libpq connection string from environment variables.
+
+    DATABASE_URL (one connection string, as hosted databases like Neon give
+    you) wins if it is set; otherwise the separate DB_* variables are used.
+    """
+    database_url = os.getenv("DATABASE_URL")
+    if database_url:
+        return psycopg.conninfo.make_conninfo(
+            database_url, connect_timeout=os.getenv("DB_CONNECT_TIMEOUT", "5")
+        )
     return psycopg.conninfo.make_conninfo(
         host=os.getenv("DB_HOST", "localhost"),
         port=os.getenv("DB_PORT", "5432"),
