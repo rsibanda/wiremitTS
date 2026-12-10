@@ -19,6 +19,8 @@ def connection_info() -> str:
         user=os.getenv("DB_USER", "postgres"),
         password=os.getenv("DB_PASSWORD", ""),
         connect_timeout=os.getenv("DB_CONNECT_TIMEOUT", "3"),
+        # "prefer" works locally; hosted databases (e.g. Neon) need "require".
+        sslmode=os.getenv("DB_SSLMODE", "prefer"),
     )
 
 
