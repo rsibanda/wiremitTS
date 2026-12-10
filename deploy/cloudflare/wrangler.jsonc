@@ -1,0 +1,26 @@
+// Cloudflare deployment: a Worker in front of a container running our Docker image.
+// Deployed by the "deploy" job in .github/workflows/ci.yml on every push to main.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wiremit-transfers",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+
+  "containers": [
+    {
+      "class_name": "TransfersApi",
+      // The same Dockerfile used by docker compose, built from the repo root.
+      "image": "../../Dockerfile",
+      "image_build_context": "../..",
+      "instance_type": "basic",
+      "max_instances": 1
+    }
+  ],
+
+  // Each container is controlled by a Durable Object of this class.
+  "durable_objects": {
+    "bindings": [{ "name": "TRANSFERS_API", "class_name": "TransfersApi" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TransfersApi"] }]
+}
