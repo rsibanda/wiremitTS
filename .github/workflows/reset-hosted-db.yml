@@ -1,0 +1,30 @@
+name: Reset hosted database
+
+# Run by hand from the Actions tab. Wipes the hosted (Neon) database and loads
+# db/schema.sql and db/seed.sql again. Use it once after creating the database,
+# and before a demo to get fresh sample data.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type RESET to wipe and reload the hosted database'
+        required: true
+
+jobs:
+  reset:
+    if: inputs.confirm == 'RESET'
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Reload schema and sample data
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q \
+            -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" \
+            -f db/schema.sql \
+            -f db/seed.sql
+
+      - name: Run the reporting queries
+        run: psql "$DATABASE_URL" -f db/queries.sql
