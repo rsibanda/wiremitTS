@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.db import connection_info, get_connection
 from app.fees import calculate_fee
-from app.models import TransferCreate, transfer_to_json
+from app.models import STATUSES, TransferCreate, transfer_to_json
 
 app = FastAPI(title="Wiremit Transfers API", version="0.1.0")
 
@@ -106,3 +106,28 @@ def cancel_transfer(transfer_id: int, conn: psycopg.Connection = Depends(get_con
         409,
         f"transfer {transfer_id} is {existing['status']}; only PENDING transfers can be cancelled",
     )
+
+
+@app.get("/customers/{customer_id}/transfers")
+def list_customer_transfers(
+    customer_id: int,
+    status: str | None = None,
+    conn: psycopg.Connection = Depends(get_connection),
+):
+    customer = conn.execute("SELECT id FROM customers WHERE id = %s", (customer_id,)).fetchone()
+    if customer is None:
+        raise HTTPException(404, f"customer {customer_id} not found")
+
+    query = "SELECT * FROM transfers WHERE customer_id = %s"
+    params: list = [customer_id]
+    if status is not None:
+        status = status.upper()  # accept ?status=pending as well as PENDING
+        if status not in STATUSES:
+            raise HTTPException(400, f"status must be one of {', '.join(STATUSES)}")
+        query += " AND status = %s"
+        params.append(status)
+    # id breaks ties when two transfers share a timestamp, so order is stable.
+    query += " ORDER BY created_at DESC, id DESC"
+
+    rows = conn.execute(query, params).fetchall()
+    return {"customerId": customer_id, "transfers": [transfer_to_json(r) for r in rows]}
